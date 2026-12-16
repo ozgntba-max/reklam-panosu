@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { META_LOGIN_CONFIG_ID, metaDialogUrl } from "./meta-oauth";
+
+test("meta girişi config_id kullanır ve scope göndermez", () => {
+  const redirectUri = "https://reklam-panosu.apps.grok.bot/api/oauth/meta/callback";
+  const url = new URL(
+    metaDialogUrl({
+      version: "v27.0",
+      appId: "app-id",
+      redirectUri,
+      state: "state-1",
+    }),
+  );
+  assert.equal(url.origin + url.pathname, "https://www.facebook.com/v27.0/dialog/oauth");
+  assert.equal(url.searchParams.get("client_id"), "app-id");
+  assert.equal(url.searchParams.get("redirect_uri"), redirectUri);
+  assert.equal(url.searchParams.get("state"), "state-1");
+  assert.equal(url.searchParams.get("response_type"), "code");
+  assert.equal(url.searchParams.get("config_id"), META_LOGIN_CONFIG_ID);
+  assert.equal(url.searchParams.get("config_id"), "998632836338135");
+  assert.equal(url.searchParams.get("scope"), null);
+});

@@ -1,4 +1,5 @@
 import "server-only";
+import { metaDialogUrl } from "./meta-oauth";
 import type { Account, Ad, AdSet, Campaign, Daily, Objective, Status } from "./types";
 
 const VERSION = "v27.0";
@@ -176,13 +177,12 @@ export async function exchangeMetaCode(code: string, redirectUri: string): Promi
 }
 
 export function metaAuthUrl(redirectUri: string, state: string): string {
-  const url = new URL(`https://www.facebook.com/${VERSION}/dialog/oauth`);
-  url.searchParams.set("client_id", process.env.META_APP_ID?.trim() ?? "");
-  url.searchParams.set("redirect_uri", redirectUri);
-  url.searchParams.set("state", state);
-  url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", "ads_read,ads_management,business_management");
-  return url.toString();
+  return metaDialogUrl({
+    version: VERSION,
+    appId: process.env.META_APP_ID?.trim() ?? "",
+    redirectUri,
+    state,
+  });
 }
 
 export async function loadMetaAccounts(input: {
