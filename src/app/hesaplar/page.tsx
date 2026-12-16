@@ -17,6 +17,15 @@ const STATUS: Record<string, string> = {
   koptu: "Bağlantı kaldırıldı. Reklamlarda hiçbir şey değişmedi.",
 };
 
+const META_REASON: Record<string, string> = {
+  secret: "Meta, uygulama anahtarını kabul etmedi. Kurulum sayfasındaki gizli anahtarı yeniden kaydet.",
+  kod: "Meta oturum kodunu kabul etmedi. Meta’yı bağla düğmesine bir kez daha bas.",
+  yok: "Meta oturum kodu gelmedi. Meta’yı bağla düğmesine bir kez daha bas.",
+  izin: "Meta bu Facebook hesabına reklam izni vermedi. Uygulamanın yöneticisi olan hesapla tekrar dene.",
+  oturum: "Oturumun doğrulanamadı. Sayfayı yenileyip Meta’yı yeniden bağla.",
+  genel: "Bağlantı tamamlanamadı. Meta’yı bağla düğmesine bir kez daha bas.",
+};
+
 function byClient(accounts: AccountView[]): [string, AccountView[]][] {
   const groups = new Map<string, AccountView[]>();
   for (const account of accounts) {
@@ -35,7 +44,8 @@ export default async function AccountsPage({
   const params = await searchParams;
   const data = await loadPage(params);
   if (!data) return null;
-  const durum = typeof params.durum === "string" ? STATUS[params.durum] : undefined;
+  const neden = typeof params.neden === "string" ? META_REASON[params.neden] : undefined;
+  const durum = params.durum === "hata" && neden ? neden : typeof params.durum === "string" ? STATUS[params.durum] : undefined;
   const scope = parseScope(typeof params.kaynak === "string" ? params.kaynak : undefined);
   const visible = data.views.filter((account) => scope === "all" || account.platform === scope);
   const platforms: Platform[] = scope === "all" ? ["meta", "google"] : [scope];

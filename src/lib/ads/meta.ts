@@ -1,5 +1,5 @@
 import "server-only";
-import { metaDialogUrl } from "./meta-oauth";
+import { classifyMetaOauthFailure, metaDialogUrl, type MetaConnectReason } from "./meta-oauth";
 import type { Account, Ad, AdSet, Campaign, Daily, Objective, Status } from "./types";
 
 const VERSION = "v27.0";
@@ -136,6 +136,32 @@ type Insight = {
   action_values?: Action[];
 };
 
+export class MetaConnectError extends Error {
+  readonly reason: MetaConnectReason;
+  constructor(reason: MetaConnectReason) {
+    super("meta-connect");
+    this.name = "MetaConnectError";
+    this.reason = reason;
+  }
+}
+
+type TokenPayload = { access_token?: string; expires_in?: number };
+
+function expiresAtFrom(seconds: number | undefined): string | null {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
+  return new Date(Date.now() + seconds * 1000).toISOString();
+}
+
+async function readOauthToken(response: Response): Promise<TokenPayload> {
+  const body = await response.text();
+  if (!response.ok) throw new MetaConnectError(classifyMetaOauthFailure(body));
+  try {
+    return JSON.parse(body) as TokenPayload;
+  } catch {
+    throw new MetaConnectError("genel");
+  }
+}
+
 export async function exchangeMetaCode(code: string, redirectUri: string): Promise<{
   accessToken: string;
   expiresAt: string | null;
@@ -150,29 +176,48 @@ export async function exchangeMetaCode(code: string, redirectUri: string): Promi
   shortUrl.searchParams.set("redirect_uri", redirectUri);
   shortUrl.searchParams.set("code", code);
   const shortResponse = await fetch(shortUrl, { signal: AbortSignal.timeout(20_000) });
-  const shortText = await shortResponse.text();
-  if (!shortResponse.ok) throw metaFailure(shortResponse.status, shortText);
-  const short = JSON.parse(shortText) as { access_token?: string };
-  if (!short.access_token) throw new Error("Meta oturum kodu kabul edilmedi.");
+  const short = await readOauthToken(shortResponse);
+  if (!short.access_token) throw new MetaConnectError("kod");
 
+  // Facebook Login for Business often returns a token that Meta will not extend.
+  // A failed extension must not discard the token the code exchange already gave us.
+  let accessToken = short.access_token;
+  let expiresIn = short.expires_in;
   const longUrl = new URL(`${HOST}/oauth/access_token`);
   longUrl.searchParams.set("grant_type", "fb_exchange_token");
   longUrl.searchParams.set("client_id", appId);
   longUrl.searchParams.set("client_secret", secret);
   longUrl.searchParams.set("fb_exchange_token", short.access_token);
-  const longResponse = await fetch(longUrl, { signal: AbortSignal.timeout(20_000) });
-  const longText = await longResponse.text();
-  if (!longResponse.ok) throw metaFailure(longResponse.status, longText);
-  const long = JSON.parse(longText) as { access_token?: string; expires_in?: number };
-  const accessToken = long.access_token || short.access_token;
-  const expiresAt =
-    typeof long.expires_in === "number" ? new Date(Date.now() + long.expires_in * 1000).toISOString() : null;
-  const me = await graphGet(accessToken, "me", { fields: "id,name" });
+  try {
+    const longResponse = await fetch(longUrl, { signal: AbortSignal.timeout(20_000) });
+    const long = await readOauthToken(longResponse);
+    if (long.access_token) {
+      accessToken = long.access_token;
+      if (typeof long.expires_in === "number") expiresIn = long.expires_in;
+    }
+  } catch {
+    // The code exchange already produced a usable token.
+  }
+
+  let userId: string | null = null;
+  let userName: string | null = null;
+  try {
+    const me = await graphGet(accessToken, "me", { fields: "id,name" });
+    userId = text(me.id) || null;
+    userName = text(me.name) || null;
+  } catch {
+    try {
+      const me = await graphGet(accessToken, "me", { fields: "id" });
+      userId = text(me.id) || null;
+    } catch {
+      userId = null;
+    }
+  }
   return {
     accessToken,
-    expiresAt,
-    userId: text(me.id) || null,
-    userName: text(me.name) || null,
+    expiresAt: expiresAtFrom(expiresIn),
+    userId,
+    userName,
   };
 }
 
