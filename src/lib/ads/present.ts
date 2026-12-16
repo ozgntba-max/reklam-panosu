@@ -3,7 +3,8 @@ import { objectiveLabel, platformLabel, resultLabel } from "./labels";
 import { adSetDays, campaignDays, sumDaily } from "./metrics";
 import { platformNote, type Suggestion } from "./rules";
 import { commentSource, ruleBasedSummary } from "./summary";
-import type { Account, Ad, AdSet, Campaign, Status } from "./types";
+import type { PlatformScope } from "./scope";
+import type { Account, Ad, AdSet, Campaign, Platform, Status } from "./types";
 import type {
   AccountView,
   AdSetView,
@@ -12,6 +13,7 @@ import type {
   ChangePreview,
   CurrencyGroup,
   MetricView,
+  PlatformGroup,
   ResultSlice,
   SeriesPoint,
   SuggestionView,
@@ -189,6 +191,18 @@ export function presentAccounts(
         : [],
     };
   });
+}
+
+export function groupByPlatform(accounts: AccountView[], range: ResolvedRange, scope: PlatformScope = "all"): PlatformGroup[] {
+  const platforms: Platform[] = scope === "all" ? ["meta", "google"] : [scope];
+  return platforms.map((platform) => ({
+    platform,
+    platformLabel: platformLabel(platform),
+    groups: groupByCurrency(
+      accounts.filter((account) => account.platform === platform),
+      range,
+    ),
+  }));
 }
 
 export function groupByCurrency(accounts: AccountView[], range: ResolvedRange): CurrencyGroup[] {

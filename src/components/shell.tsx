@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
 
 const LINKS = [
   { href: "/", label: "Özet" },
@@ -13,20 +13,27 @@ const LINKS = [
   { href: "/kurulum", label: "Kurulum" },
 ];
 
-function Nav({ className }: { className: string }) {
+function Nav({ className, kaynak }: { className: string; kaynak: "meta" | "google" | null }) {
   const path = usePathname();
+  const suffix = kaynak ? `?kaynak=${kaynak}` : "";
   return (
     <nav className={className} aria-label="Sayfalar">
       {LINKS.map((link) => {
         const on = link.href === "/" ? path === "/" : path === link.href || (link.href === "/hesaplar" && path.startsWith("/hesap/"));
+        const href = link.href === "/kurulum" ? link.href : `${link.href}${suffix}`;
         return (
-          <Link key={link.href} href={link.href} className={on ? "is-on" : undefined}>
+          <Link key={link.href} href={href} className={on ? "is-on" : undefined}>
             {link.label}
           </Link>
         );
       })}
     </nav>
   );
+}
+
+function NavSearch({ className }: { className: string }) {
+  const kaynak = useSearchParams().get("kaynak");
+  return <Nav className={className} kaynak={kaynak === "meta" || kaynak === "google" ? kaynak : null} />;
 }
 
 export function Shell({ name, children }: { name: string; children: ReactNode }) {
@@ -42,11 +49,15 @@ export function Shell({ name, children }: { name: string; children: ReactNode })
             <em>Meta ve Google</em>
           </div>
         </div>
-        <Nav className="rp-nav" />
+        <Suspense fallback={<Nav className="rp-nav" kaynak={null} />}>
+          <NavSearch className="rp-nav" />
+        </Suspense>
         <p className="rp-side-foot">{name}</p>
       </aside>
       <main className="rp-main">{children}</main>
-      <Nav className="rp-bottom" />
+      <Suspense fallback={<Nav className="rp-bottom" kaynak={null} />}>
+        <NavSearch className="rp-bottom" />
+      </Suspense>
     </div>
   );
 }

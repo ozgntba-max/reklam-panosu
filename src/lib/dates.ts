@@ -100,10 +100,21 @@ export function suggestionWindow(today: string): { from: string; to: string; las
   };
 }
 
+export function rangeParams(current: ResolvedRange): Record<string, string> {
+  const params: Record<string, string> = { range: current.key };
+  if (current.key === "custom") {
+    params.from = current.from;
+    params.to = current.to;
+  }
+  if (!current.compare) params.compare = "0";
+  return params;
+}
+
 export function withRange(
   path: string,
   current: ResolvedRange,
   patch: { range?: RangeKey; compare?: boolean; from?: string; to?: string } = {},
+  keep?: Record<string, string | undefined>,
 ): string {
   const params = new URLSearchParams();
   const key = patch.range ?? current.key;
@@ -113,6 +124,9 @@ export function withRange(
     params.set("to", patch.to ?? current.to);
   }
   if (!(patch.compare ?? current.compare)) params.set("compare", "0");
+  for (const [name, value] of Object.entries(keep ?? {})) {
+    if (value) params.set(name, value);
+  }
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }

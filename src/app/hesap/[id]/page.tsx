@@ -20,7 +20,8 @@ export default async function AccountPage({
   const suggestions = data.suggestions.filter((item) => item.accountId === account.id);
   return (
     <>
-      <p><Link href="/hesaplar">Hesaplara dön</Link></p>
+      <p><Link href={`/hesaplar?kaynak=${account.platform}`}>Hesaplara dön</Link></p>
+      <p className={`rp-platform-tag is-${account.platform}`}>{account.platform === "meta" ? "Meta · Facebook ve Instagram" : "Google · Google Ads"}</p>
       <h1>{account.name}</h1>
       <p className="rp-lead">
         {account.client} · {account.platformLabel} · {account.currency}
@@ -33,7 +34,7 @@ export default async function AccountPage({
       {account.tracked && account.metricsLoaded ? (
         <>
           <Kpis metrics={account.metrics} previous={account.previous} currency={account.currency} />
-          <SpendChart series={account.series} currency={account.currency} />
+          <SpendChart series={account.series} currency={account.currency} platform={account.platform} />
           <div className="rp-section">
             <h2>Kampanyalar</h2>
           </div>

@@ -12,7 +12,7 @@ const FILTERS = [
   { id: "good", label: "İyi gidenler" },
 ] as const;
 
-export function SuggestionList({ items }: { items: SuggestionView[] }) {
+export function SuggestionList({ items, empty = "Bu aralıkta bekleyen öneri yok. Hesaplar sakin görünüyor." }: { items: SuggestionView[]; empty?: string }) {
   const router = useRouter();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function SuggestionList({ items }: { items: SuggestionView[] }) {
   }
 
   if (items.length === 0) {
-    return <p className="rp-lead">Bu aralıkta bekleyen öneri yok. Hesaplar sakin görünüyor.</p>;
+    return <p className="rp-lead">{empty}</p>;
   }
 
   return (
@@ -76,7 +76,7 @@ export function SuggestionList({ items }: { items: SuggestionView[] }) {
               <article key={item.id} className={`rp-suggest is-${item.tone}`}>
                 <div className="rp-pills">
                   <span className={`rp-pill ${item.sample ? "is-sample" : "is-live"}`}>{item.sample ? "Örnek veri" : "Canlı"}</span>
-                  <span className="rp-pill">{item.platformLabel}</span>
+                  <span className={`rp-pill is-${item.platform}`}>{item.platformLabel}</span>
                   <span className="rp-pill">{item.accountName}</span>
                 </div>
                 <h3>{item.title}</h3>

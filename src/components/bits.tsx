@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { withRange, type ResolvedRange } from "@/lib/dates";
 import { deltaLabel, formatDay, formatMoney, formatNumber, formatPercent, formatRoas, formatUnitMoney } from "@/lib/format";
+import type { PlatformScope } from "@/lib/ads/scope";
+import type { Platform } from "@/lib/ads/types";
 import type { AccountView, MetricView, SeriesPoint } from "@/lib/ads/view";
 import type { Notice } from "@/lib/ads/workspace";
 
@@ -18,18 +20,20 @@ export function Banner({ notices }: { notices: Notice[] }) {
   );
 }
 
-export function DateBar({ path, range }: { path: string; range: ResolvedRange }) {
+export function DateBar({ path, range, kaynak }: { path: string; range: ResolvedRange; kaynak?: PlatformScope }) {
+  const keep = kaynak && kaynak !== "all" ? { kaynak } : undefined;
   return (
     <div className="rp-dates">
       <div className="rp-chips" role="navigation" aria-label="Tarih aralığı">
-        <a className={range.key === "7" ? "is-on" : ""} href={withRange(path, range, { range: "7" })}>Son 7 gün</a>
-        <a className={range.key === "30" ? "is-on" : ""} href={withRange(path, range, { range: "30" })}>Son 30 gün</a>
-        <a className={range.compare ? "is-on" : ""} href={withRange(path, range, { compare: !range.compare })}>
+        <a className={range.key === "7" ? "is-on" : ""} href={withRange(path, range, { range: "7" }, keep)}>Son 7 gün</a>
+        <a className={range.key === "30" ? "is-on" : ""} href={withRange(path, range, { range: "30" }, keep)}>Son 30 gün</a>
+        <a className={range.compare ? "is-on" : ""} href={withRange(path, range, { compare: !range.compare }, keep)}>
           {range.compare ? "Karşılaştırma açık" : "Önceki dönemle karşılaştır"}
         </a>
       </div>
-      <form key={`${range.from}-${range.to}-${range.compare}`} className="rp-custom" action={path}>
+      <form key={`${range.from}-${range.to}-${range.compare}-${kaynak ?? "all"}`} className="rp-custom" action={path}>
         <input type="hidden" name="range" value="custom" />
+        {keep ? <input type="hidden" name="kaynak" value={keep.kaynak} /> : null}
         {range.compare ? null : <input type="hidden" name="compare" value="0" />}
         <label>
           Başlangıç
@@ -130,7 +134,7 @@ export function Kpis({
   );
 }
 
-export function SpendChart({ series, currency }: { series: SeriesPoint[]; currency: string }) {
+export function SpendChart({ series, currency, platform }: { series: SeriesPoint[]; currency: string; platform?: Platform }) {
   if (series.length < 2) return <p className="rp-lead">Bu aralıkta grafik için yeterli gün yok.</p>;
   const width = 640;
   const height = 180;
@@ -144,7 +148,7 @@ export function SpendChart({ series, currency }: { series: SeriesPoint[]; curren
   const line = coords.map((point, index) => `${index === 0 ? "M" : "L"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
   const area = `${line} L${coords[coords.length - 1].x.toFixed(1)} ${height - pad} L${coords[0].x.toFixed(1)} ${height - pad} Z`;
   return (
-    <figure className="rp-chart rp-card">
+    <figure className={`rp-chart rp-card${platform ? ` is-${platform}` : ""}`}>
       <figcaption>
         Günlük harcama · {formatDay(series[0].date)} – {formatDay(series[series.length - 1].date)} · en yüksek {formatMoney(max, currency)}
       </figcaption>
@@ -156,18 +160,18 @@ export function SpendChart({ series, currency }: { series: SeriesPoint[]; curren
   );
 }
 
-export function AccountCards({ accounts, range, path }: { accounts: AccountView[]; range: ResolvedRange; path: string }) {
+export function AccountCards({ accounts, range, path, kaynak }: { accounts: AccountView[]; range: ResolvedRange; path: string; kaynak?: PlatformScope }) {
   if (accounts.length === 0) {
     return <p className="rp-lead">Takip edilen hesap yok. Hesaplar sayfasından bir hesap seç.</p>;
   }
   return (
     <div className="rp-accounts">
       {accounts.map((account) => (
-        <Link key={account.id} className="rp-account" href={withRange(`/hesap/${account.id}`, range)}>
+        <Link key={account.id} className={`rp-account is-${account.platform}`} href={withRange(`/hesap/${account.id}`, range, {}, kaynak && kaynak !== "all" ? { kaynak } : undefined)}>
           <div className="rp-row">
             <strong>{account.name}</strong>
             <span className="rp-pills">
-              <span className="rp-pill">{account.platformLabel}</span>
+              <span className={`rp-pill is-${account.platform}`}>{account.platformLabel}</span>
               <span className={`rp-pill ${account.sample ? "is-sample" : "is-live"}`}>{account.sample ? "Örnek veri" : "Canlı"}</span>
             </span>
           </div>
@@ -190,7 +194,7 @@ export function Glossary() {
   return (
     <p className="rp-glossary">
       CTR tıklama oranı. CPC bir tıklamanın maliyeti. CPM bin gösterimin maliyeti. ROAS, reklamın getirdiği değerin harcamaya bölümü.
-      Sıklık, bir kişinin reklamı ortalama kaç kez gördüğü. Erişim yalnızca Meta’da var. Farklı para birimleri toplanmaz.
+      Sıklık, bir kişinin reklamı ortalama kaç kez gördüğü. Erişim yalnızca Meta’da var. Meta ile Google, ve farklı para birimleri, ayrı toplanır.
     </p>
   );
 }

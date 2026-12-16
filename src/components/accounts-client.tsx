@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { PlatformScope } from "@/lib/ads/scope";
 
 const ALLOWED = new Set(["www.facebook.com", "facebook.com", "accounts.google.com"]);
 
@@ -14,6 +15,7 @@ export function ConnectCards({
   googleName,
   metaReconnect,
   googleReconnect,
+  scope = "all",
 }: {
   metaReady: boolean;
   googleReady: boolean;
@@ -23,6 +25,7 @@ export function ConnectCards({
   googleName: string | null;
   metaReconnect: boolean;
   googleReconnect: boolean;
+  scope?: PlatformScope;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +81,8 @@ export function ConnectCards({
 
   return (
     <div className="rp-accounts">
-      <article className="rp-card" style={{ padding: 16 }}>
+      {scope === "google" ? null : (
+      <article className="rp-card is-meta" style={{ padding: 16 }}>
         <div className="rp-row">
           <h2>Meta</h2>
           <span className={`rp-pill ${metaConnected ? "is-live" : "is-sample"}`}>
@@ -100,7 +104,9 @@ export function ConnectCards({
           <p><a href="/kurulum">Önce kurulum gerekli.</a> O zamana kadar Meta hesapları örnek veri.</p>
         )}
       </article>
-      <article className="rp-card" style={{ padding: 16 }}>
+      )}
+      {scope === "meta" ? null : (
+      <article className="rp-card is-google" style={{ padding: 16 }}>
         <div className="rp-row">
           <h2>Google Ads</h2>
           <span className={`rp-pill ${googleConnected ? "is-live" : "is-sample"}`}>
@@ -122,6 +128,7 @@ export function ConnectCards({
           <p><a href="/kurulum">Önce kurulum gerekli.</a> O zamana kadar Google hesapları örnek veri.</p>
         )}
       </article>
+      )}
       {error ? <p className="rp-error">{error}</p> : null}
       {drop ? (
         <article className="rp-card" style={{ padding: 16 }}>

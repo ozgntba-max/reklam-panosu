@@ -123,14 +123,33 @@ export type CurrencyGroup = {
   accounts: AccountView[];
 };
 
+export type PlatformGroup = {
+  platform: Platform;
+  platformLabel: string;
+  groups: CurrencyGroup[];
+};
+
 export type WeeklyRow = { label: string; current: string; previous: string; delta: string | null };
 
 export type WeeklyReport = {
   accountId: string;
+  platform: Platform;
   title: string;
   sample: boolean;
   currency: string;
   paragraphs: string[];
   rows: WeeklyRow[];
   copyText: string;
+};
+
+export type PlatformWeek = {
+  platform: Platform;
+  currency: string;
+  accounts: number;
+  /** True when every account in the bucket is sample data, false when every one is live, null when mixed. */
+  sample: boolean | null;
+  spend: number;
+  previousSpend: number;
+  clicks: number;
+  previousClicks: number;
 };

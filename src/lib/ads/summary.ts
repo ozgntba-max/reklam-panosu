@@ -3,8 +3,9 @@ import { formatMoney, formatNumber, formatPercent, formatRoas, deltaLabel } from
 import { platformLabel, resultLabel } from "./labels";
 import { campaignDays, rates, sumDaily } from "./metrics";
 import type { Suggestion } from "./rules";
-import type { Account } from "./types";
-import type { WeeklyReport } from "./view";
+import type { PlatformScope } from "./scope";
+import type { Account, Platform } from "./types";
+import type { PlatformWeek, WeeklyReport } from "./view";
 
 /**
  * Düz Türkçe özet.
@@ -87,6 +88,7 @@ function weeklyOne(
   const copyText = [`${account.client} · ${account.name} · ${platformLabel(account.platform)}`, ...paragraphs].join("\n\n");
   return {
     accountId: account.id,
+    platform: account.platform,
     title: `${account.name} · ${platformLabel(account.platform)}`,
     sample: account.sample,
     currency: account.currency,
@@ -94,6 +96,53 @@ function weeklyOne(
     rows,
     copyText,
   };
+}
+
+export function weeklyPlatformWeeks(accounts: Account[], today: string, scope: PlatformScope = "all"): PlatformWeek[] {
+  const yesterday = addDays(today, -1);
+  const from = addDays(yesterday, -6);
+  const prevTo = addDays(from, -1);
+  const prevFrom = addDays(prevTo, -6);
+  const buckets = new Map<string, PlatformWeek & { liveCount: number; sampleCount: number }>();
+  const order: Platform[] = scope === "all" ? ["meta", "google"] : [scope];
+  for (const account of accounts) {
+    if (!order.includes(account.platform) || !account.tracked || !account.metricsLoaded) continue;
+    const key = `${account.platform}:${account.currency}`;
+    const current = fold(account, from, yesterday);
+    const previous = fold(account, prevFrom, prevTo);
+    const row = buckets.get(key) ?? {
+      platform: account.platform,
+      currency: account.currency,
+      accounts: 0,
+      sample: null,
+      liveCount: 0,
+      sampleCount: 0,
+      spend: 0,
+      previousSpend: 0,
+      clicks: 0,
+      previousClicks: 0,
+    };
+    row.accounts += 1;
+    if (account.sample) row.sampleCount += 1;
+    else row.liveCount += 1;
+    row.spend += current.spend;
+    row.previousSpend += previous.spend;
+    row.clicks += current.clicks;
+    row.previousClicks += previous.clicks;
+    buckets.set(key, row);
+  }
+  return [...buckets.values()]
+    .map((row) => ({
+      platform: row.platform,
+      currency: row.currency,
+      accounts: row.accounts,
+      sample: row.liveCount === 0 ? true : row.sampleCount === 0 ? false : null,
+      spend: row.spend,
+      previousSpend: row.previousSpend,
+      clicks: row.clicks,
+      previousClicks: row.previousClicks,
+    }))
+    .sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform) || (a.currency === "TRY" ? -1 : b.currency === "TRY" ? 1 : a.currency.localeCompare(b.currency)));
 }
 
 function row(label: string, current: string, previous: string, delta: string | null) {

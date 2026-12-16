@@ -3,10 +3,10 @@ import test from "node:test";
 import { resolveRange } from "../dates";
 import { confirmationError, budgetError } from "./guards";
 import { campaignDays, sumDaily } from "./metrics";
-import { groupByCurrency, presentAccounts } from "./present";
+import { groupByCurrency, groupByPlatform, presentAccounts } from "./present";
 import { buildSuggestions } from "./rules";
 import { buildSampleAccounts } from "./sample";
-import { weeklyReports } from "./summary";
+import { weeklyPlatformWeeks, weeklyReports } from "./summary";
 
 const TODAY = "2026-12-15";
 
@@ -71,6 +71,39 @@ test("para birimleri birbirine karışmaz", () => {
   assert.ok(eurGroup.metrics.spend < 20_000);
   assert.ok(eurGroup.accounts.every((account) => account.currency === "EUR"));
   assert.equal(tryGroup.metrics.frequency == null, false);
+});
+
+test("meta ve google toplamları ayrı durur", () => {
+  const accounts = buildSampleAccounts(TODAY);
+  const range = resolveRange({ range: "30" }, TODAY);
+  const views = presentAccounts(accounts, range, TODAY, suggestions());
+  const blocks = groupByPlatform(views, range, "all");
+  const metaTry = blocks.find((block) => block.platform === "meta")?.groups.find((group) => group.currency === "TRY");
+  const googleTry = blocks.find((block) => block.platform === "google")?.groups.find((group) => group.currency === "TRY");
+  const googleEur = blocks.find((block) => block.platform === "google")?.groups.find((group) => group.currency === "EUR");
+  assert.ok(metaTry);
+  assert.ok(googleTry);
+  assert.ok(googleEur);
+  assert.ok(metaTry.accounts.every((account) => account.platform === "meta"));
+  assert.ok(googleTry.accounts.every((account) => account.platform === "google"));
+  assert.ok(blocks.find((block) => block.platform === "meta")?.groups.every((group) => group.currency !== "EUR"));
+  const mixed = groupByCurrency(views, range).find((group) => group.currency === "TRY");
+  assert.ok(mixed);
+  assert.ok(Math.abs(mixed.metrics.spend - (metaTry.metrics.spend + googleTry.metrics.spend)) < 1);
+  const onlyGoogle = groupByPlatform(views, range, "google");
+  assert.equal(onlyGoogle.length, 1);
+  assert.equal(onlyGoogle[0].platform, "google");
+  assert.ok(onlyGoogle[0].groups.every((group) => group.accounts.every((account) => account.platform === "google")));
+
+  const weeks = weeklyPlatformWeeks(accounts, TODAY, "all");
+  const metaWeek = weeks.find((week) => week.platform === "meta" && week.currency === "TRY");
+  const googleWeek = weeks.find((week) => week.platform === "google" && week.currency === "TRY");
+  assert.ok(metaWeek);
+  assert.ok(googleWeek);
+  assert.ok(metaWeek.spend > 0);
+  assert.ok(googleWeek.spend > 0);
+  assert.notEqual(Math.round(metaWeek.spend), Math.round(googleWeek.spend));
+  assert.equal(weeklyPlatformWeeks(accounts, TODAY, "meta").every((week) => week.platform === "meta"), true);
 });
 
 test("haftalık özet dolu", () => {
